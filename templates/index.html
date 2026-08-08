@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEXUS AI</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0e1a;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            padding: 20px 0;
+        }
+        .logo {
+            font-size: 32px;
+            font-weight: bold;
+            color: #fbbf24;
+        }
+        .subtitle {
+            color: #9ca3af;
+            font-size: 14px;
+        }
+        .card {
+            background: #111827;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 15px;
+            border: 1px solid #1f2937;
+        }
+        .card h3 {
+            color: #fbbf24;
+            margin-bottom: 10px;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 8px;
+            color: #fff;
+            margin-bottom: 10px;
+        }
+        .btn {
+            width: 100%;
+            padding: 12px;
+            background: #fbbf24;
+            color: #111827;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-secondary {
+            background: #1f2937;
+            color: #d1d5db;
+        }
+        .hidden { display: none; }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+        .status-active { background: #22c55e; color: #fff; }
+        .status-expired { background: #ef4444; color: #fff; }
+        .status-trial { background: #fbbf24; color: #111827; }
+        .product-item {
+            background: #1f2937;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        .product-item .name { color: #fbbf24; font-weight: bold; }
+        .product-item .price { color: #22c55e; }
+        .product-item .comp { color: #9ca3af; font-size: 13px; }
+    </style>
+</head>
+<body>
+    <div class="container" id="app">
+        <div class="header">
+            <div class="logo">⚡ NEXUS AI</div>
+            <div class="subtitle">Защита маржинальности</div>
+        </div>
+
+        <!-- Форма входа -->
+        <div id="loginForm" class="card">
+            <h3>🔑 Вход</h3>
+            <input type="text" id="chatId" placeholder="Ваш ID в Telegram">
+            <input type="password" id="password" placeholder="Пароль">
+            <button class="btn" onclick="login()">Войти</button>
+            <button class="btn btn-secondary" onclick="showRegister()" style="margin-top:10px;">Зарегистрироваться</button>
+            <div id="loginError" style="color:#ef4444; margin-top:10px; display:none;"></div>
+        </div>
+
+        <!-- Форма регистрации -->
+        <div id="registerForm" class="card hidden">
+            <h3>📝 Регистрация</h3>
+            <input type="text" id="regChatId" placeholder="Ваш ID в Telegram">
+            <input type="password" id="regPassword" placeholder="Пароль (минимум 6 символов)">
+            <button class="btn" onclick="register()">Создать аккаунт</button>
+            <button class="btn btn-secondary" onclick="showLogin()" style="margin-top:10px;">Назад</button>
+            <div id="registerError" style="color:#ef4444; margin-top:10px; display:none;"></div>
+            <div id="registerSuccess" style="color:#22c55e; margin-top:10px; display:none;"></div>
+        </div>
+
+        <!-- Дашборд -->
+        <div id="dashboard" class="hidden">
+            <div class="card">
+                <h3>📅 Подписка</h3>
+                <div id="subscriptionInfo">Загрузка...</div>
+            </div>
+
+            <div class="card">
+                <h3>📦 Товары</h3>
+                <div id="productsList">Нет товаров</div>
+                <div style="margin-top:10px;">
+                    <input type="text" id="newArticle" placeholder="Артикул товара">
+                    <input type="number" id="newPrice" placeholder="Цена (руб.)">
+                    <button class="btn" onclick="addProduct()">➕ Добавить товар</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3>👥 Конкуренты</h3>
+                <div style="display:flex; gap:10px;">
+                    <input type="text" id="compArticle" placeholder="Артикул конкурента" style="flex:1;">
+                    <button class="btn" onclick="addCompetitor()" style="width:auto; padding:10px 20px;">Добавить</button>
+                </div>
+                <div id="competitorsList" style="margin-top:10px;"></div>
+            </div>
+
+            <div class="card">
+                <h3>📊 Аналитика</h3>
+                <canvas id="priceChart" style="width:100%; height:200px; background:#1f2937; border-radius:8px;"></canvas>
+            </div>
+
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <button class="btn btn-secondary" onclick="logout()">🚪 Выйти</button>
+                <button class="btn btn-secondary" onclick="openAgreement()">📄 Соглашение</button>
+                <button class="btn btn-secondary" onclick="openPrivacy()">🔒 Политика</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentChatId = null;
+
+        function showLogin() {
+            document.getElementById('loginForm').classList.remove('hidden');
+            document.getElementById('registerForm').classList.add('hidden');
+            document.getElementById('dashboard').classList.add('hidden');
+        }
+
+        function showRegister() {
+            document.getElementById('loginForm').classList.add('hidden');
+            document.getElementById('registerForm').classList.remove('hidden');
+        }
+
+        async function register() {
+            const chatId = document.getElementById('regChatId').value.trim();
+            const password = document.getElementById('regPassword').value.trim();
+            const errorEl = document.getElementById('registerError');
+            const successEl = document.getElementById('registerSuccess');
+
+            errorEl.style.display = 'none';
+            successEl.style.display = 'none';
+
+            if (!chatId || !password || password.length < 6) {
+                errorEl.textContent = 'Заполните все поля правильно';
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            try {
+                const resp = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ chat_id: chatId, password: password })
+                });
+                const data = await resp.json();
+
+                if (data.success) {
+                    successEl.textContent = '✅ ' + data.message + '! Теперь войдите.';
+                    successEl.style.display = 'block';
+                    setTimeout(showLogin, 2000);
+                } else {
+                    errorEl.textContent = '❌ ' + data.error;
+                    errorEl.style.display = 'block';
+                }
+            } catch (e) {
+                errorEl.textContent = '❌ Ошибка сети';
+                errorEl.style.display = 'block';
+            }
+        }
+
+        async function login() {
+            const chatId = document.getElementById('chatId').value.trim();
+            const password = document.getElementById('password').value.trim();
+            const errorEl = document.getElementById('loginError');
+
+            errorEl.style.display = 'none';
+
+            if (!chatId || !password) {
+                errorEl.textContent = 'Заполните все поля';
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            try {
+                const resp = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ chat_id: chatId, password: password })
+                });
+                const data = await resp.json();
+
+                if (data.success) {
+                    currentChatId = chatId;
+                    document.getElementById('loginForm').classList.add('hidden');
+                    document.getElementById('dashboard').classList.remove('hidden');
+                    loadDashboard(chatId);
+                } else {
+                    errorEl.textContent = '❌ ' + data.error;
+                    errorEl.style.display = 'block';
+                }
+            } catch (e) {
+                errorEl.textContent = '❌ Ошибка сети';
+                errorEl.style.display = 'block';
+            }
+        }
+
+        async function loadDashboard(chatId) {
+            try {
+                // Загрузка профиля
+                const profileResp = await fetch(`/api/profile?chat_id=${chatId}`);
+                const profile = await profileResp.json();
+                
+                // Загрузка статуса подписки
+                const subResp = await fetch(`/api/subscription/status?chat_id=${chatId}`);
+                const sub = await subResp.json();
+                
+                let subText = '';
+                if (sub.status === 'active') {
+                    subText = `✅ Активна (осталось ${sub.days_left} дн.)`;
+                } else if (sub.status === 'expired') {
+                    subText = '❌ Истекла! Требуется продление';
+                } else {
+                    subText = '🔓 7 дней бесплатно! Зарегистрируйтесь';
+                }
+                document.getElementById('subscriptionInfo').textContent = subText;
+
+                // Загрузка товаров
+                const products = profile.products || {};
+                const listEl = document.getElementById('productsList');
+                const compListEl = document.getElementById('competitorsList');
+                
+                if (Object.keys(products).length === 0) {
+                    listEl.innerHTML = 'Нет добавленных товаров';
+                } else {
+                    let html = '';
+                    let compHtml = '';
+                    let firstArticle = null;
+                    
+                    for (const [article, data] of Object.entries(products)) {
+                        if (!firstArticle) firstArticle = article;
+                        html += `
+                            <div class="product-item">
+                                <div class="name">${data.name || article}</div>
+                                <div>💰 ${data.price || 0} руб.</div>
+                                <div class="comp">👥 Конкурентов: ${(data.competitors || []).length}</div>
+                            </div>
+                        `;
+                        
+                        if (data.competitors) {
+                            data.competitors.forEach(comp => {
+                                compHtml += `<div class="product-item">📦 ${article} → 👤 ${comp}</div>`;
+                            });
+                        }
+                    }
+                    listEl.innerHTML = html;
+                    compListEl.innerHTML = compHtml || 'Нет конкурентов';
+                    
+                    // Загрузка аналитики для первого товара
+                    if (firstArticle) {
+                        loadAnalytics(chatId, firstArticle);
+                    }
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function loadAnalytics(chatId, article) {
+            try {
+                const resp = await fetch(`/api/analyze?chat_id=${chatId}&article=${article}`);
+                const data = await resp.json();
+                // Здесь можно отрисовать график
+                console.log('Аналитика:', data);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function addProduct() {
+            const article = document.getElementById('newArticle').value.trim();
+            const price = document.getElementById('newPrice').value.trim();
+
+            if (!article) {
+                alert('Введите артикул');
+                return;
+            }
+
+            try {
+                const resp = await fetch('/api/products', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ chat_id: currentChatId, article: article, price: parseInt(price) || 0 })
+                });
+                const data = await resp.json();
+
+                if (data.success) {
+                    document.getElementById('newArticle').value = '';
+                    document.getElementById('newPrice').value = '';
+                    loadDashboard(currentChatId);
+                } else {
+                    alert('❌ ' + data.error);
+                }
+            } catch (e) {
+                alert('❌ Ошибка');
+            }
+        }
+
+        async function addCompetitor() {
+            const article = prompt('Введите артикул товара:');
+            if (!article) return;
+            
+            const competitor = document.getElementById('compArticle').value.trim();
+            if (!competitor) {
+                alert('Введите артикул конкурента');
+                return;
+            }
+
+            try {
+                const resp = await fetch('/api/competitors', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ chat_id: currentChatId, article: article, competitor: competitor })
+                });
+                const data = await resp.json();
+
+                if (data.success) {
+                    document.getElementById('compArticle').value = '';
+                    loadDashboard(currentChatId);
+                } else {
+                    alert('❌ ' + data.error);
+                }
+            } catch (e) {
+                alert('❌ Ошибка');
+            }
+        }
+
+        function logout() {
+            currentChatId = null;
+            document.getElementById('dashboard').classList.add('hidden');
+            document.getElementById('loginForm').classList.remove('hidden');
+        }
+
+        function openAgreement() {
+            window.open('/agreement', '_blank');
+        }
+
+        function openPrivacy() {
+            window.open('/privacy', '_blank');
+        }
+
+        // Telegram Mini App инициализация
+        if (window.Telegram && Telegram.WebApp) {
+            Telegram.WebApp.ready();
+            Telegram.WebApp.expand();
+        }
+    </script>
+</body>
+</html>
